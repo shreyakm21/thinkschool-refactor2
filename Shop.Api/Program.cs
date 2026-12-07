@@ -6,6 +6,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ShopDb>(options =>
     options.UseSqlite("Data Source=shop.db"));
 
+builder.Services.AddSingleton<IShippingStrategy, StandardShippingStrategy>();
+builder.Services.AddSingleton<IShippingStrategy, ExpressShippingStrategy>();
+builder.Services.AddSingleton<IShippingStrategyResolver, ShippingStrategyResolver>();
+
 builder.Services.AddScoped<OrderService>();
 
 var app = builder.Build();

@@ -133,12 +133,12 @@ public static class OrderController
 {
     const int MaxLines = 25;
     const int MaxQtyPerLine = 100;
-    const decimal FreeShippingThreshold = 100m;
     const decimal DomesticTaxRate = 0.08m;
 
     public static async Task<object> CreateOrder(
         OrderRequest req,
         ShopDb db,
+        IShippingStrategyResolver shippingStrategies,
         System.Threading.CancellationToken cancellationToken = default)
     {
         if (req == null)
@@ -336,23 +336,10 @@ public static class OrderController
 
         var country = req.Address!.Country!.Trim().ToUpper();
         var method = string.IsNullOrWhiteSpace(req.ShippingMethod) ? "STANDARD" : req.ShippingMethod.Trim().ToUpper();
-        if (method != "STANDARD" && method != "EXPRESS")
+        if (!shippingStrategies.TryResolve(method, out var shippingStrategy))
             return Results.BadRequest(new { error = "Unknown shipping method", method });
 
-        decimal shipping;
-        if (country == "US")
-        {
-            shipping = 5.99m;
-            if (weight > 2m) shipping += Math.Round((weight - 2m) * 1.25m, 2);
-        }
-        else
-        {
-            shipping = 19.99m;
-            if (weight > 1m) shipping += Math.Round((weight - 1m) * 4m, 2);
-        }
-
-        if (method == "EXPRESS") shipping += 12m;
-        else if (country == "US" && subtotal - discount >= FreeShippingThreshold) shipping = 0m;
+        var shipping = shippingStrategy.Calculate(new ShippingContext(country, weight, subtotal - discount));
 
         decimal tax = 0m;
         if (country == "US") tax = Math.Round((subtotal - discount) * DomesticTaxRate, 2);
